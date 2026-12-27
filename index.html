@@ -211,6 +211,15 @@ html[lang=ja] .nm .names{font-size:17px;letter-spacing:.06em;padding-left:.06em}
 .cv .names{color:var(--ink)}.cv .eng{color:var(--frost)}
 .cv .gold{background:none;-webkit-text-fill-color:#8a6a2b;color:#8a6a2b}
 .cv .ph{-webkit-mask-image:none;mask-image:none}
+.gb{margin-top:30px;text-align:left}
+.gb .it{padding:16px 4px;border-top:1px solid rgba(184,149,90,.45)}
+.gb .it:last-child{border-bottom:1px solid rgba(184,149,90,.45)}
+.gb .nm2{font-size:13px;font-weight:600;letter-spacing:.1em}
+.gb .dt{font:italic 12px var(--en);color:var(--frost);margin-left:8px;letter-spacing:.06em}
+.gb .pg{display:flex;justify-content:center;align-items:center;gap:18px;margin-top:20px;font:14px var(--en);letter-spacing:.14em;color:var(--ink)}
+.gb .pg button{width:34px;height:34px;border:1px solid rgba(184,149,90,.7);background:transparent;color:var(--ink);font-size:16px;line-height:1;cursor:pointer;border-radius:50%}
+.gb .pg button:disabled{opacity:.3;cursor:default}
+.gb p{font-size:13.5px;line-height:1.9;margin-top:6px;white-space:pre-wrap;word-break:break-word}
 @media (prefers-reduced-motion:reduce){.rv,.dr{transition:none}.env,.hint{animation:none}}
 </style>
 </head>
@@ -363,6 +372,7 @@ html[lang=ja] .nm .names{font-size:17px;letter-spacing:.06em;padding-left:.06em}
       <div class="sub rv" style="--d:.1s">방명록</div>
       <p class="sm rv" style="--d:.15s;margin-bottom:28px">따뜻한 축하의 한 마디를<br>남겨 주세요.</p>
       <div class="rv" style="--d:.25s"><button class="ol" type="button" data-open="sh-rsvp">방명록 남기기</button></div>
+      <div id="gb" class="gb"></div>
     </section>
 
     <section class="end">
@@ -483,10 +493,26 @@ document.addEventListener('click',function(e){var o=e.target.closest('[data-open
 $('#bd').addEventListener('click',closeSheets);
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSheets()});
 var cnt=1;document.querySelectorAll('[data-st]').forEach(function(b){b.onclick=function(){cnt=Math.min(10,Math.max(1,cnt+ +b.dataset.st));$('#cnt').textContent=cnt}});
+/* ---- guestbook (Google Sheets via Apps Script). Paste the web-app URL between the quotes. ---- */
+var GB_URL='https://script.google.com/macros/s/AKfycbwT6eJCTlyaq1Twff8yderExpn3WXQ3mzw9KXB2cvE2pcKHqEZtnU9td-IxF6gyUtZi/exec';
+function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+var gbAll=[],gbPg=0,GB_N=5;
+function gbRender(list){if(list)gbAll=list;var box=$('#gb');if(!box)return;
+  var tot=Math.max(1,Math.ceil(gbAll.length/GB_N));if(gbPg>=tot)gbPg=tot-1;
+  var h=gbAll.slice(gbPg*GB_N,gbPg*GB_N+GB_N).map(function(r){return '<div class="it"><span class="nm2">'+esc(r.name)+'</span><span class="dt">'+esc(r.date||'')+'</span><p>'+esc(r.message)+'</p></div>'}).join('');
+  if(tot>1)h+='<div class="pg"><button type="button" data-p="-1" aria-label="prev"'+(gbPg===0?' disabled':'')+'>&#8249;</button><span>'+(gbPg+1)+' / '+tot+'</span><button type="button" data-p="1" aria-label="next"'+(gbPg>=tot-1?' disabled':'')+'>&#8250;</button></div>';
+  box.innerHTML=h}
+document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('#gb .pg button');if(!t||t.disabled)return;gbPg+=+t.getAttribute('data-p');gbRender()});
+function gbLoad(){if(!GB_URL)return;fetch(GB_URL).then(function(r){return r.json()}).then(function(l){if(Array.isArray(l))gbRender(l)}).catch(function(){})}
+gbLoad();
 $('#send').onclick=function(){var n=$('#nm'),m=$('#msg'),ok=true;
   [n,m].forEach(function(f){if(!f.value.trim()){f.classList.add('err');ok=false}});
   if(!ok){(n.value.trim()?m:n).focus({preventScroll:true});return}
-  $('#tn').textContent=n.value.trim();$('#rsvp-f').hidden=true;$('#rsvp-t').hidden=false;n.value='';m.value=''};
+  var name=n.value.trim(),msg=m.value.trim(),btn=this;
+  function done(){$('#tn').textContent=name;$('#rsvp-f').hidden=true;$('#rsvp-t').hidden=false;n.value='';m.value='';btn.disabled=false;gbLoad();setTimeout(gbLoad,2500)}
+  if(!GB_URL){done();return}
+  btn.disabled=true;
+  fetch(GB_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({name:name,message:msg})}).then(done,function(){btn.disabled=false;toast('전송에 실패했어요. 잠시 후 다시 시도해 주세요')})};
 $('#msg').addEventListener('input',function(){this.classList.remove('err')});
 $('#nm').addEventListener('input',function(){this.classList.remove('err')});
 
